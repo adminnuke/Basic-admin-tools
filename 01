@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบคัดลอกข้อความออฟไลน์</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f0f3f5;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 700px;
+            width: 100%;
+            background: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+        h1 {
+            color: #2c3e50;
+            margin-top: 0;
+            text-align: center;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 15px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            font-size: 14px;
+            margin-top: -10px;
+            margin-bottom: 25px;
+        }
+        .card {
+            background: #fdfdfd;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+        }
+        .card:hover {
+            box-shadow: 0 4px 10px rgba(0,0,0,0.04);
+        }
+        .card-header {
+            font-weight: bold;
+            font-size: 18px;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .card-body {
+            background: #fff;
+            border: 1px solid #edf2f7;
+            padding: 12px;
+            border-radius: 6px;
+            white-space: pre-line; /* คงการเว้นบรรทัด */
+            word-wrap: break-word;
+            color: #4a5568;
+            line-height: 1.6;
+        }
+        .edit-textarea {
+            width: 100%;
+            height: 120px;
+            padding: 10px;
+            border: 1px solid #3498db;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-family: inherit;
+            font-size: 15px;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+        .btn-group {
+            margin-top: 12px;
+            display: flex;
+            gap: 8px;
+        }
+        button {
+            padding: 6px 14px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .btn-copy {
+            background-color: #2ecc71;
+            color: white;
+        }
+        .btn-copy:hover { background-color: #27ae60; }
+        
+        .btn-edit {
+            background-color: #3498db;
+            color: white;
+        }
+        .btn-edit:hover { background-color: #2980b9; }
+
+        .btn-save {
+            background-color: #f39c12;
+            color: white;
+        }
+        .btn-save:hover { background-color: #d35400; }
+
+        .btn-delete {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px dashed #f5c6cb;
+            font-size: 12px;
+            opacity: 0.6;
+        }
+        .btn-delete:hover {
+            background-color: #f5c6cb;
+            opacity: 1;
+        }
+        .toast {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #2ecc71;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+        .reset-container {
+            text-align: center;
+            margin-top: 40px;
+        }
+        .btn-reset {
+            background-color: #95a5a6;
+            color: white;
+            font-size: 13px;
+        }
+        .btn-reset:hover { background-color: #7f8c8d; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📋 ระบบข้อความด่วน (แอดมิน)</h1>
+    <div class="subtitle">คลิก "คัดลอก" ไปใช้ได้ทันที | ปุ่ม "ลบ" ต้องกด Shift ค้างไว้แล้วคลิก</div>
+    
+    <div id="messagesContainer"></div>
+
+    <div class="reset-container">
+        <button class="btn-reset" onclick="resetToDefault()">🔄 รีเซ็ตกลับเป็นข้อความเริ่มต้นทั้งหมด</button>
+    </div>
+</div>
+
+<script>
+    // ข้อความเริ่มต้น 5 ข้อความตามที่ระบุมา
+    const defaultMessages = [
+        {
+            title: "1. ยกเลิก - ห้ามโอน",
+            text: "ยกเลิกแล้ว ห้ามโอนเด็ดขาด รายชื่อจะนำเข้าสู่แบล็คลิสต์ จะไม่สามารถทำรายการผ่านระบบอัตโนมัติได้ หากยังสนใจสินค้าสามารถสอบถามได้อีกครั้งสำหรับกรณีพร้อมโอนเท่านั้นค่ะ"
+        },
+        {
+            title: "2. ขอบคุณ",
+            text: "ขอบคุณที่อุดหนุนน้องๆนะคะ🩷\nเพื่อป้องกันระบบตกหล่นออร์เดอร์\nโอนแล้วรบกวนแจ้งสลิปพร้อมชื่อที่อยู่ในระบบได้เลยนะคะ"
+        },
+        {
+            title: "3. ตามยอด",
+            text: "รบกวนแม่ๆโอนแล้วรบกวนแจ้งสลิปพร้อมชื่อที่อยู่ในระบบได้เลยนะคะ\nหากไม่โอนระบบจะยกเลิกอัตโนมัตินะคะ"
+        },
+        {
+            title: "4. ยกเลิก 2",
+            text: "📌ระบบยกเลิกออร์เดอร์📌\nหากลูกค้าเห็นข้อความนี้ออร์เดอร์ของท่านจะไม่สามารถโอนได้ หากยังต้องการรับรบกวนสอบถามแอดมินก่อนโอนสินค้า \n\n❌หมายเหตุ❌\nหากโอนหลังจากข้อความนี้แม้มีการรับยอดระบบก็อาจตกหล่นและไม่มีการแพ็คได้ ต้องมีการสร้างออร์เดอร์ใหม่ทุกครั้งก่อนโอน ออร์เดอร์ของลูกค้าถึงจะมีการแพ็คสินค้าค่ะ"
+        },
+        {
+            title: "5. ทวงยอดก่อน 21.00",
+            text: "❌เนื่องจากน้องจะมีการสั่งรอบเก็บตกรอบสุดท้าย❌\nหากลูกค้ายังรับรบกวนโอนก่อน 21.00 น. ของวันนี้\nหากไม่โอนระบบจะยกเลิกสินค้าอัตโนมัติ"
+        }
+    ];
+
+    // โหลดข้อมูลจาก localStorage หรือใช้ค่าเริ่มต้นหากเปิดครั้งแรก
+    let currentMessages = JSON.parse(localStorage.getItem('admin_quick_notes')) || defaultMessages;
+
+    function renderMessages() {
+        const container = document.getElementById('messagesContainer');
+        container.innerHTML = '';
+
+        if(currentMessages.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#999; padding:20px;">ไม่มีข้อความเหลืออยู่ กดปุ่มรีเซ็ตด้านล่างเพื่อดึงข้อความกลับมา</p>';
+            return;
+        }
+
+        currentMessages.forEach((msg, index) => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.id = `card-${index}`;
+            card.innerHTML = `
+                <div class="toast" id="toast-${index}">คัดลอกแล้ว!</div>
+                <div class="card-header">${escapeHtml(msg.title)}</div>
+                <div id="content-area-${index}">
+                    <div class="card-body" id="text-${index}">${escapeHtml(msg.text)}</div>
+                    <div class="btn-group">
+                        <button class="btn-copy" onclick="copyText(${index})">📋 คัดลอก</button>
+                        <button class="btn-edit" onclick="enableEdit(${index})">✏️ แก้ไข</button>
+                        <button class="btn-delete" onclick="handleDelete(event, ${index})">🗑️ ลบ (Shift+คลิก)</button>
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    // ฟังก์ชันคัดลอกข้อความ
+    function copyText(index) {
+        const textToCopy = currentMessages[index].text;
+        
+        // ใช้ Clipboard API สำหรับบราวเซอร์สมัยใหม่
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            showToast(index);
+        }).catch(err => {
+            // สำรองเผื่อกรณีบราวเซอร์เก่า
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast(index);
+        });
+    }
+
+    function showToast(index) {
+        const toast = document.getElementById(`toast-${index}`);
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 1500);
+    }
+
+    // ฟังก์ชันเปลี่ยนเป็นโหมดแก้ไข
+    function enableEdit(index) {
+        const contentArea = document.getElementById(`content-area-${index}`);
+        const currentText = currentMessages[index].text;
+
+        contentArea.innerHTML = `
+            <textarea class="edit-textarea" id="textarea-${index}">${currentText}</textarea>
+            <div class="btn-group">
+                <button class="btn-save" onclick="saveEdit(${index})">💾 บันทึก</button>
+                <button style="background-color:#95a5a6; color:white;" onclick="renderMessages()">ยกเลิก</button>
+            </div>
+        `;
+    }
+
+    // ฟังก์ชันบันทึกข้อความที่แก้ไข
+    function saveEdit(index) {
+        const newText = document.getElementById(`textarea-${index}`).value;
+        currentMessages[index].text = newText;
+        localStorage.setItem('admin_quick_notes', JSON.stringify(currentMessages));
+        renderMessages();
+    }
+
+    // ฟังก์ชันลบข้อความ โดยบังคับให้กด Shift ค้างไว้ด้วย
+    function handleDelete(event, index) {
+        // ตรวจสอบว่าได้กดปุ่ม Shift บนคีย์บอร์ดค้างไว้ขณะคลิกหรือไม่
+        if (event.shiftKey) {
+            currentMessages.splice(index, 1);
+            localStorage.setItem('admin_quick_notes', JSON.stringify(currentMessages));
+            renderMessages();
+        } else {
+            alert("⚠️ ปฏิเสธการลบ! คุณต้องกดปุ่ม Shift บนคีย์บอร์ดค้างไว้ด้วย แล้วจึงคลิกปุ่มลบ เพื่อป้องกันการกดโดนโดยไม่ได้ตั้งใจค่ะ");
+        }
+    }
+
+    // ฟังก์ชันรีเซ็ตข้อความกลับเป็นค่าเริ่มต้น
+    function resetToDefault() {
+        if(confirm('คุณต้องการรีเซ็ตข้อความทั้งหมดกลับเป็นค่าเริ่มต้นใช่ไหม? (ข้อความที่แก้ไขไปจะถูกล้างทั้งหมด)')) {
+            currentMessages = JSON.parse(JSON.stringify(defaultMessages));
+            localStorage.setItem('admin_quick_notes', JSON.stringify(currentMessages));
+            renderMessages();
+        }
+    }
+
+    // ฟังก์ชันป้องกันการแสดงผลโค้ดแปลกปลอม (XSS Safety)
+    function escapeHtml(text) {
+        return text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    // เริ่มทำงานครั้งแรก
+    renderMessages();
+</script>
+
+</body>
+</html>
